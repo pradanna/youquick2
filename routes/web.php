@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Models\GenerateImage\Setting;
 
 use App\Http\Controllers\GenerateImage\AdminController as GI_AdminController;
 use App\Http\Controllers\GenerateImage\AuthController as GI_AuthController;
@@ -28,6 +29,24 @@ Route::middleware(['auth', 'role:admin'])->prefix('api/admin')->group(function()
 
     Route::delete('/users/{id}', [App\Http\Controllers\UserController::class, 'destroy'])->name('api.admin.users.destroy');
     Route::post('/users/sync', [App\Http\Controllers\UserController::class, 'sync'])->name('api.admin.users.sync');
+
+    // API Key Settings
+    Route::get('/settings', function () {
+        return response()->json([
+            'openai_api_key' => Setting::getValue('openai_api_key') ?: '',
+            'maps_api_key'   => Setting::getValue('maps_api_key') ?: '',
+        ]);
+    })->name('api.admin.settings.index');
+
+    Route::post('/settings', function (Illuminate\Http\Request $request) {
+        $data = $request->validate([
+            'openai_api_key' => 'nullable|string',
+            'maps_api_key'   => 'nullable|string',
+        ]);
+        Setting::setValue('openai_api_key', $data['openai_api_key'] ?? '');
+        Setting::setValue('maps_api_key', $data['maps_api_key'] ?? '');
+        return response()->json(['success' => true, 'message' => 'Pengaturan API berhasil disimpan.']);
+    })->name('api.admin.settings.update');
 });
 
 Route::get('/admin', function () {

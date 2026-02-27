@@ -1047,12 +1047,45 @@
             title.textContent = 'Perhatian';
             icon.className = 'w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-yellow-100 text-yellow-600';
             icon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
-            btns.innerHTML = `<button onclick="closeAppModal()" class="w-full px-4 py-2.5 rounded-xl bg-yellow-600 text-white font-bold hover:bg-yellow-700 shadow-lg shadow-yellow-200 transition-all">OK</button>`;
+
+            if(callback) {
+                const btnCancel = document.createElement('button');
+                btnCancel.className = 'flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-colors';
+                btnCancel.textContent = 'Batal';
+                btnCancel.onclick = () => { closeAppModal(); callback(false); };
+
+                const btnConfirm = document.createElement('button');
+                btnConfirm.className = 'flex-1 px-4 py-2.5 rounded-xl bg-yellow-600 text-white font-bold hover:bg-yellow-700 shadow-lg shadow-yellow-200 transition-all';
+                btnConfirm.textContent = 'Ya, Lanjutkan';
+                btnConfirm.onclick = () => { closeAppModal(); callback(true); };
+
+                btns.appendChild(btnCancel);
+                btns.appendChild(btnConfirm);
+            } else {
+                btns.innerHTML = `<button onclick="closeAppModal()" class="w-full px-4 py-2.5 rounded-xl bg-yellow-600 text-white font-bold hover:bg-yellow-700 shadow-lg shadow-yellow-200 transition-all">OK</button>`;
+            }
         } else { // info
             title.textContent = 'Informasi';
             icon.className = 'w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-blue-100 text-blue-600';
             icon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
-            btns.innerHTML = `<button onclick="closeAppModal()" class="w-full px-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all">Mengerti</button>`;
+
+            // If callback provided, show Confirm dialog
+            if(callback) {
+                const btnCancel = document.createElement('button');
+                btnCancel.className = 'flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-colors';
+                btnCancel.textContent = 'Batal';
+                btnCancel.onclick = () => { closeAppModal(); callback(false); };
+
+                const btnConfirm = document.createElement('button');
+                btnConfirm.className = 'flex-1 px-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all';
+                btnConfirm.textContent = 'Ya, Lanjutkan';
+                btnConfirm.onclick = () => { closeAppModal(); callback(true); };
+
+                btns.appendChild(btnCancel);
+                btns.appendChild(btnConfirm);
+            } else {
+                btns.innerHTML = `<button onclick="closeAppModal()" class="w-full px-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all">Mengerti</button>`;
+            }
         }
     }
 
@@ -1131,10 +1164,7 @@
 
         setProgress(100); startStep('Selesai ✓ Data siap dilihat & diexport.')('ok');
         setStatus('Proses Selesai', false); await maybeWait(SLOW.final);
-        $('#spin').style.display='none'; stopStatus();
-        render(cleanRows);
-        setStatus('Proses Selesai', false); await maybeWait(SLOW.final);
-        $('#spin').style.display='none'; stopStatus();
+        $('#spinProcess').style.display='none'; stopStatus();
         render(cleanRows);
 
         // tampilkan tombol "Simpan ke Sistem" (DB)
@@ -1144,7 +1174,7 @@
         startStep('Gagal membaca / memproses file.')('err');
         startStep('Detail: '+(err?.message||'unknown error'))('err');
         setStatus('Terjadi Kesalahan', false);
-        $('#spin').style.display='none';
+        $('#spinProcess').style.display='none';
       }
     });
 

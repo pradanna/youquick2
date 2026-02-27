@@ -26,10 +26,12 @@
             <span class="font-bold text-lg">Admin Panel</span>
         </div>
         <nav class="flex-1 p-4 space-y-2">
-            <button id="nav-users" class="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-xl bg-indigo-50 text-indigo-600">
+            <button id="nav-users" onclick="showSection('users')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-xl bg-indigo-50 text-indigo-600">
                 <i class="ph-bold ph-users text-lg"></i> Manajemen User
             </button>
-
+            <button id="nav-settings" onclick="showSection('settings')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-xl text-slate-500 hover:bg-slate-50">
+                <i class="ph-bold ph-gear text-lg"></i> Pengaturan API
+            </button>
         </nav>
         <div class="p-4 border-t border-slate-100">
             <button onclick="logoutAdmin()" class="w-full flex items-center gap-2 text-red-500 hover:bg-red-50 px-4 py-2 rounded-lg text-sm font-medium">
@@ -97,6 +99,60 @@
             </div>
         </section>
 
+    <!-- SECTION: API Settings -->
+    <section id="view-settings" class="space-y-6 hidden">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold mb-1 flex items-center gap-2"><i class="ph-fill ph-gear text-indigo-500"></i> Pengaturan API Key</h3>
+            <p class="text-xs text-slate-500 mb-4">Atur API key yang dipakai oleh sistem (Generate Image, Maps, AI, dll).</p>
+            <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-5">
+                ⚠️ Jaga kerahasiaan API key. Jangan bagikan ke pihak lain.
+            </p>
+
+            <div id="settings-alert" class="hidden mb-4 px-3 py-2 rounded-lg text-xs"></div>
+
+            <div class="space-y-5">
+                <!-- OpenAI -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-700">OpenAI / ChatGPT API Key</label>
+                        <span id="status-openai" class="text-[11px] text-slate-400">Memuat...</span>
+                    </div>
+                    <div class="relative">
+                        <input type="password" id="inp-openai-key" placeholder="sk-..." 
+                               class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none pr-10">
+                        <button type="button" onclick="toggleKeyVisibility('inp-openai-key', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <i class="ph-bold ph-eye text-sm"></i>
+                        </button>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-400">Dipakai untuk fitur AI Extract pada modul Generate Image.</p>
+                </div>
+
+                <!-- Google Maps -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-700">Google Maps API Key</label>
+                        <span id="status-maps" class="text-[11px] text-slate-400">Memuat...</span>
+                    </div>
+                    <div class="relative">
+                        <input type="password" id="inp-maps-key" placeholder="AIza..." 
+                               class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none pr-10">
+                        <button type="button" onclick="toggleKeyVisibility('inp-maps-key', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <i class="ph-bold ph-eye text-sm"></i>
+                        </button>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-400">Dipakai untuk Street View, Geocoding, dan Map embed.</p>
+                </div>
+
+                <div class="pt-2">
+                    <button id="btn-save-settings" onclick="saveSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-6 rounded-lg text-sm shadow-md shadow-indigo-500/20 flex items-center gap-2">
+                        <i class="ph-bold ph-floppy-disk"></i> Simpan Pengaturan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    </main>
 
     </main>
 
@@ -440,6 +496,93 @@
         }
 
         function togglePass() { alert('Password terenkripsi tidak bisa dilihat.'); }
+
+        // === SECTION NAVIGATION ===
+        function showSection(name) {
+            document.getElementById('view-users').classList.toggle('hidden', name !== 'users');
+            document.getElementById('view-settings').classList.toggle('hidden', name !== 'settings');
+
+            // Update nav active state
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-50', 'text-indigo-600');
+                btn.classList.add('text-slate-500', 'hover:bg-slate-50');
+            });
+            const activeBtn = document.getElementById('nav-' + name);
+            if(activeBtn) {
+                activeBtn.classList.add('bg-indigo-50', 'text-indigo-600');
+                activeBtn.classList.remove('text-slate-500', 'hover:bg-slate-50');
+            }
+
+            // Load settings data when switching to settings
+            if(name === 'settings') loadSettings();
+        }
+
+        // === API SETTINGS ===
+        async function loadSettings() {
+            try {
+                const resp = await fetch('/api/admin/settings', {
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+                });
+                const data = await resp.json();
+                document.getElementById('inp-openai-key').value = data.openai_api_key || '';
+                document.getElementById('inp-maps-key').value = data.maps_api_key || '';
+
+                const sOpenai = document.getElementById('status-openai');
+                const sMaps = document.getElementById('status-maps');
+                sOpenai.textContent = data.openai_api_key ? 'Status: Terisi' : 'Status: Belum diisi';
+                sOpenai.className = 'text-[11px] ' + (data.openai_api_key ? 'text-emerald-600' : 'text-amber-600');
+                sMaps.textContent = data.maps_api_key ? 'Status: Terisi' : 'Status: Belum diisi';
+                sMaps.className = 'text-[11px] ' + (data.maps_api_key ? 'text-emerald-600' : 'text-amber-600');
+            } catch(e) {
+                console.error('Failed to load settings:', e);
+            }
+        }
+
+        async function saveSettings() {
+            const btn = document.getElementById('btn-save-settings');
+            const alertEl = document.getElementById('settings-alert');
+            const oldHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Menyimpan...';
+            btn.disabled = true;
+
+            try {
+                const resp = await fetch('/api/admin/settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        openai_api_key: document.getElementById('inp-openai-key').value,
+                        maps_api_key: document.getElementById('inp-maps-key').value
+                    })
+                });
+                const data = await resp.json();
+                if(data.success) {
+                    showAppModal('Berhasil', 'Pengaturan API berhasil disimpan.', 'success');
+                    loadSettings(); // Refresh status indicators
+                } else {
+                    showAppModal('Gagal', data.message || 'Gagal menyimpan pengaturan.', 'danger');
+                }
+            } catch(e) {
+                showAppModal('Error', 'Network error: ' + e, 'danger');
+            } finally {
+                btn.innerHTML = oldHtml;
+                btn.disabled = false;
+            }
+        }
+
+        function toggleKeyVisibility(inputId, btn) {
+            const inp = document.getElementById(inputId);
+            if(inp.type === 'password') {
+                inp.type = 'text';
+                btn.innerHTML = '<i class="ph-bold ph-eye-slash text-sm"></i>';
+            } else {
+                inp.type = 'password';
+                btn.innerHTML = '<i class="ph-bold ph-eye text-sm"></i>';
+            }
+        }
 
         // Init
         renderAppCheckboxes();

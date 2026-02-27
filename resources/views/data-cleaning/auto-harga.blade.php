@@ -2751,13 +2751,40 @@
         appModalButtons = document.getElementById('appModalButtons');
     });
 
-    function showAppModal(message, type = 'info', callback = null) {
+    function showAppModal(arg1, arg2 = 'info', arg3 = null, arg4 = null) {
         if(!appModal) return;
         
-        // Adapt old calls if 4 arguments passed (title, message, type, callback)
-        // Or specific title handling if needed, but we standardize on Type -> Title mapping.
-        // If the first argument is "Info" or "Peringatan", it might be legacy call.
-        // But for safety, I will rely on the new signature updates.
+        // Detect calling pattern from argument types:
+        // 2-arg: showAppModal('pesan', 'danger')
+        // 3-arg A: showAppModal('Judul', 'pesan', 'danger')       → title, message, type
+        // 3-arg B: showAppModal('pesan', 'danger', callback)      → message, type, callback
+        // 4-arg:   showAppModal('Judul', 'pesan', 'danger', cb)   → title, message, type, callback
+        const VALID_TYPES = ['info','success','danger','error','warning'];
+        let message, type, callback, customTitle = null;
+        
+        if(arg4 !== null) {
+            // 4-arg: (title, message, type, callback)
+            customTitle = arg1;
+            message = arg2;
+            type = arg3 || 'danger';
+            callback = typeof arg4 === 'function' ? arg4 : null;
+        } else if(arg3 !== null && typeof arg3 === 'string' && VALID_TYPES.includes(arg3)) {
+            // 3-arg legacy: showAppModal('Berhasil', 'Data disimpan.', 'success')
+            customTitle = arg1;
+            message = arg2;
+            type = arg3;
+            callback = null;
+        } else if(arg3 !== null && typeof arg3 === 'function') {
+            // 3-arg original: showAppModal('Hapus?', 'danger', callback)
+            message = arg1;
+            type = VALID_TYPES.includes(arg2) ? arg2 : 'info';
+            callback = arg3;
+        } else {
+            // 2-arg: showAppModal('pesan', 'danger')
+            message = arg1;
+            type = VALID_TYPES.includes(arg2) ? arg2 : 'info';
+            callback = null;
+        }
 
         let title = 'Notification';
         let iconHtml = '';
@@ -2778,6 +2805,9 @@
         } else {
             iconHtml = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
         }
+
+        // Override with custom title if provided via 4-arg pattern
+        if(customTitle) title = customTitle;
 
         if(appModalTitle) appModalTitle.textContent = title;
         if(appModalMessage) appModalMessage.textContent = message;
