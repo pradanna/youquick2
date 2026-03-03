@@ -11,27 +11,46 @@ use App\Models\DataCleaning\Lead;
 
 class CleanController extends Controller
 {
-    public function index() {
+    private function parseDateSafe($val)
+    {
+        if (empty($val)) return null;
+        if ($val instanceof \Carbon\Carbon) return $val->format('Y-m-d');
+        if ($val instanceof \DateTime) return $val->format('Y-m-d');
+        try {
+            $parsed = \Carbon\Carbon::parse($val);
+            if ($parsed->year < 1900 || $parsed->year > 2100) return null;
+            return $parsed->format('Y-m-d');
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    public function index()
+    {
         return view('data-cleaning.data-cleaning');
     }
 
-    public function login(Request $r) {
+    public function login(Request $r)
+    {
         if (Auth::attempt(['username' => $r->username, 'password' => $r->password])) {
             return response()->json(Auth::user());
         }
         return response()->json(['error' => 'Invalid credentials'], 401);
     }
 
-    public function logout() {
+    public function logout()
+    {
         Auth::logout();
         return response()->json(['ok' => true]);
     }
 
-    public function me() {
+    public function me()
+    {
         return response()->json(Auth::user());
     }
 
-    public function bulkStore(Request $r) {
+    public function bulkStore(Request $r)
+    {
         foreach ($r->rows as $row) {
             Lead::updateOrCreate(
                 ['company_name' => $row['COMPANY NAME'] ?? null, 'adress' => $row['ADRESS'] ?? null],
@@ -45,7 +64,7 @@ class CleanController extends Controller
                     'social_media' => $row['SOCIAL MEDIA'] ?? null,
                     'pic' => $row['PIC'] ?? null,
                     'kontak' => $row['KONTAK'] ?? null,
-                    'tgl_call' => $row['TGL CALL'] ?? null,
+                    'tgl_call' => $this->parseDateSafe($row['TGL CALL'] ?? null),
                     'status_keterangan' => $row['STATUS/KETERANGAN'] ?? null,
                     'pic_internal' => $row['PIC (Internal)'] ?? null,
                     'foll_up' => $row['FOLL UP'] ?? null,
@@ -61,7 +80,8 @@ class CleanController extends Controller
         return response()->json(['success' => true]);
     }
 
-    public function destroy(Request $r) {
+    public function destroy(Request $r)
+    {
         if ($r->has('items')) {
             return $this->bulkDestroy($r);
         }
@@ -72,12 +92,13 @@ class CleanController extends Controller
         }
 
         $res = Lead::where('company_name', $r->company_name)
-                   ->where('adress', $r->adress)
-                   ->delete();
+            ->where('adress', $r->adress)
+            ->delete();
         return response()->json(['deleted' => $res]);
     }
 
-    public function bulkDestroy(Request $r) {
+    public function bulkDestroy(Request $r)
+    {
         $items = $r->input('items'); // Expecting array of {id, company_name, adress}
         if (!is_array($items)) return response()->json(['deleted' => 0]);
 
@@ -87,8 +108,8 @@ class CleanController extends Controller
                 $res = Lead::where('id', $item['id'])->delete();
             } else {
                 $res = Lead::where('company_name', $item['company_name'] ?? '')
-                        ->where('adress', $item['adress'] ?? '')
-                        ->delete();
+                    ->where('adress', $item['adress'] ?? '')
+                    ->delete();
             }
             if ($res) $deleted++;
         }
@@ -97,12 +118,14 @@ class CleanController extends Controller
     }
 
     // Load semua data
-    public function getLeads() {
+    public function getLeads()
+    {
         return response()->json(Lead::all());
     }
 
     // Update data dari Telemarketing
-    public function bulkUpdate(Request $r) {
+    public function bulkUpdate(Request $r)
+    {
         foreach ($r->rows as $row) {
             // Priority: Find by ID (sent by frontend)
             $lead = null;
@@ -129,17 +152,17 @@ class CleanController extends Controller
                     'social_media' => $row['social_media'] ?? ($row['SOCIAL MEDIA'] ?? $lead->social_media),
                     'pic' => $row['pic'] ?? ($row['PIC'] ?? $lead->pic),
                     'kontak' => $row['kontak'] ?? ($row['KONTAK'] ?? $lead->kontak),
-                    
+
                     'status_keterangan' => $row['status_keterangan'] ?? ($row['STATUS/KETERANGAN'] ?? $lead->status_keterangan),
-                    'tgl_call' => $row['tgl_call'] ?? ($row['TGL CALL'] ?? $lead->tgl_call),
+                    'tgl_call' => $this->parseDateSafe($row['tgl_call'] ?? ($row['TGL CALL'] ?? $lead->tgl_call)),
                     'ui_keterangan' => $row['status_keterangan'] ?? ($row['__KETERANGAN'] ?? $lead->ui_keterangan), // Sync UI Ket with Status
-                    
+
                     'pic_internal' => $row['pic_internal'] ?? ($row['PIC (Internal)'] ?? $lead->pic_internal),
                     'foll_up' => $row['foll_up'] ?? ($row['FOLL UP'] ?? $lead->foll_up),
                     'visit' => $row['visit'] ?? ($row['VISIT'] ?? $lead->visit),
                     'penawaran' => $row['penawaran'] ?? ($row['PENAWARAN'] ?? $lead->penawaran),
                     'dealing' => $row['dealing'] ?? ($row['DEALING'] ?? $lead->dealing),
-                    
+
                     'telemarketing_name' => $row['telemarketing_name'] ?? $lead->telemarketing_name,
                 ]);
             }
@@ -148,13 +171,14 @@ class CleanController extends Controller
     }
 
     // Statistik
-    public function stats() {
+    public function stats()
+    {
         $total = Lead::count();
         $deal = Lead::where('ui_keterangan', 'Deal')->count();
         $byTele = Lead::selectRaw('telemarketing_name, COUNT(*) as c')
-                      ->where('ui_keterangan', 'Deal')
-                      ->groupBy('telemarketing_name')
-                      ->get();
+            ->where('ui_keterangan', 'Deal')
+            ->groupBy('telemarketing_name')
+            ->get();
         return response()->json([
             'total' => $total,
             'deal' => $deal,
